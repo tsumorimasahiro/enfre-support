@@ -1,62 +1,41 @@
-(() => {
-  'use strict';
-  const demo = document.querySelector('.demo');
-  if (!demo) return;
-  const questions = [...demo.querySelectorAll('.demo-question')];
-  const progress = document.getElementById('demo-progress');
-  const bar = document.getElementById('progress-bar');
-  const complete = demo.querySelector('.demo-complete');
-  let current = 0;
+'use strict';
 
-  function showQuestion(index, moveFocus) {
-    current = index;
-    complete.hidden = true;
-    questions.forEach((question, i) => { question.hidden = i !== index; });
-    progress.textContent = `例題 ${index + 1} / ${questions.length}`;
-    bar.style.width = `${index / questions.length * 100}%`;
-    if (moveFocus) questions[index].querySelector('h3').focus();
-  }
+const pages = [...document.querySelectorAll('section[lang]')];
+const requested = new URLSearchParams(location.search).get('lang');
+const device = navigator.language;
+const fallback = /^ko/i.test(device) ? 'ko'
+    : /^zh-(TW|HK|MO|Hant)/i.test(device) ? 'zh-Hant'
+    : /^zh/i.test(device) ? 'zh-Hans' : 'ja';
+const active = pages.find(page => page.lang === requested)
+    || pages.find(page => page.lang === fallback);
+for (const page of pages) page.hidden = page !== active;
+document.documentElement.lang = active.lang;
+document.title = active.dataset.title;
+document.querySelector('.languages a[lang="' + active.lang + '"]').setAttribute('aria-current', 'true');
 
-  questions.forEach((question, index) => {
+const questions = [...active.querySelectorAll('.question')];
+const complete = active.querySelector('.complete');
+questions.forEach((question, index) => {
+    const next = question.querySelector('button');
     const answer = question.querySelector('details');
-    const interaction = question.querySelector('.demo-interaction');
-    const next = question.querySelector('.demo-next');
-    const ratingInputs = [...question.querySelectorAll('input[type="radio"]')];
-
-    answer.addEventListener('toggle', () => {
-      question.querySelector('.answer-label').textContent = answer.open ? '答えを隠す' : '答えを見る';
-      interaction.hidden = !answer.open;
-    });
-
-    ratingInputs.forEach(input => input.addEventListener('change', () => {
-      next.disabled = !ratingInputs.some(rating => rating.checked);
-    }));
-
-    next.addEventListener('click', () => {
-      if (index !== current || !answer.open || !ratingInputs.some(rating => rating.checked)) return;
-      if (index < questions.length - 1) {
-        showQuestion(index + 1, true);
-      } else {
-        questions.forEach(item => { item.hidden = true; });
-        complete.hidden = false;
-        progress.textContent = `${questions.length}問 完了`;
-        bar.style.width = '100%';
-        complete.querySelector('h3').focus();
-      }
-    });
-  });
-
-  demo.querySelector('.restart').addEventListener('click', () => {
-    questions.forEach(question => {
-      question.querySelector('details').open = false;
-      question.querySelector('.answer-label').textContent = '答えを見る';
-      question.querySelector('.demo-interaction').hidden = true;
-      question.querySelectorAll('input[type="radio"]').forEach(input => { input.checked = false; });
-      question.querySelector('.demo-next').disabled = true;
-    });
-    showQuestion(0, true);
-  });
-
-  demo.classList.add('is-enhanced');
-  showQuestion(0, false);
-})();
+    answer.onchange = () => { next.disabled = !answer.querySelector(':checked'); };
+    next.onclick = () => {
+        if (!answer.open || !answer.querySelector(':checked')) return;
+        question.hidden = true;
+        const following = questions[index + 1] || complete;
+        following.hidden = false;
+        following.querySelector('summary,button').focus();
+    };
+});
+if (complete) {
+    complete.querySelector('button').onclick = () => {
+        complete.hidden = true;
+        for (const question of questions) {
+            question.querySelector('details').open = false;
+            question.querySelector('button').disabled = true;
+            question.querySelectorAll('input').forEach(input => { input.checked = false; });
+        }
+        questions[0].hidden = false;
+        questions[0].querySelector('summary').focus();
+    };
+}
